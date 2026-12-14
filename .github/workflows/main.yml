@@ -1,0 +1,36 @@
+name: Publish NJJS listening resources
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble public audio pages
+        run: |
+          mkdir -p _site
+          curl -fsSL --retry 3 -o /tmp/njjs-audio.zip 'https://github.com/hidenorimoriguchi/njjs-english/releases/download/winter-2026-audio-v1/NJJS_English_Learning_Resources_GitHub_Pages.zip'
+          echo '88f1c8e5b565c606a1e5e346beba6ffa76f42a16d77dc2cde5b7d2cfccb953ab  /tmp/njjs-audio.zip' | sha256sum -c -
+          unzip -oq /tmp/njjs-audio.zip -d _site
+          test -f _site/index.html
+          test -f _site/winter-2026/index.html
+          test "$(find _site/winter-2026 -iname '*.mp3' | wc -l)" -eq 135
+          test "$(find _site/winter-2026 -iname '*.html' | wc -l)" -eq 145
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
